@@ -54,14 +54,13 @@ jobs:
           cp -R assets "$RUNNER_TEMP/DogTracksApp/"
 
       - name: Create Xcode project
-        working-directory: ${{ runner.temp }}
         run: |
           toolchain create DogTracks "$RUNNER_TEMP/DogTracksApp"
-          find "$RUNNER_TEMP" -maxdepth 2 -name "*.xcodeproj" -print
+          find "$GITHUB_WORKSPACE" "$RUNNER_TEMP" -maxdepth 2 -name "*.xcodeproj" -print
 
       - name: Patch Info.plist (permissions / display name / ATS)
         run: |
-          PLIST=$(find "$RUNNER_TEMP" -maxdepth 4 -name "*Info.plist" | head -n 1)
+          PLIST=$(find "$GITHUB_WORKSPACE" "$RUNNER_TEMP" -maxdepth 5 -name "*Info.plist" | head -n 1)
           echo "Info.plist = $PLIST"
           test -n "$PLIST"
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 小狗撒尿" "$PLIST" || true
@@ -74,7 +73,7 @@ jobs:
 
       - name: Build unsigned app
         run: |
-          PROJECT=$(find "$RUNNER_TEMP" -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+          PROJECT=$(find "$GITHUB_WORKSPACE" "$RUNNER_TEMP" -maxdepth 2 -name "*.xcodeproj" | head -n 1)
           echo "PROJECT = $PROJECT"
           test -n "$PROJECT"
           cd "$(dirname "$PROJECT")"
@@ -92,7 +91,7 @@ jobs:
 
       - name: Package unsigned IPA
         run: |
-          APP=$(find "$RUNNER_TEMP" -maxdepth 8 -path "*Release-iphoneos/*.app" | head -n 1)
+          APP=$(find "$GITHUB_WORKSPACE" "$RUNNER_TEMP" -maxdepth 8 -path "*Release-iphoneos/*.app" | head -n 1)
           echo "APP = $APP"
           test -n "$APP"
           mkdir -p "$RUNNER_TEMP/Payload"
