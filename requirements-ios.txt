@@ -1,0 +1,9 @@
+# iOS 依赖说明（不是给 pip 直接装的）
+#
+# kivy-ios 用 toolchain 构建：
+#   toolchain build python3 kivy
+#   toolchain pip install plyer
+#
+# plyer 用于 iOS 的 CoreLocation 定位桥接；没有它也能跑，只是会退回模拟定位。
+kivy==2.3.1
+plyer>=2.1

@@ -1,0 +1,104 @@
+# 在 GitHub 的 macOS runner 上构建【未签名】iOS IPA。
+#
+# 产物不含 Apple 签名，不能直接安装；需要在本机用 Sideloadly / AltStore
+# 用自己的 Apple ID 重签名（免费账号 7 天有效）。
+# 详细步骤见 docs/打包iOS-免费签名.md。
+#
+# 说明：kivy-ios / Xcode 的版本变化较快，这个工作流是模板；
+# 如果某一步失败，优先升级 kivy-ios 或换 macos-13 runner。
+
+name: build-ios-ipa
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: macos-14
+    timeout-minutes: 180
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install kivy-ios
+        run: |
+          python -m pip install --upgrade pip
+          pip install kivy-ios
+
+      - name: Build Python 3 + Kivy toolchain
+        run: |
+          toolchain build python3 kivy
+
+      - name: Install optional iOS location bridge (plyer)
+        run: |
+          toolchain pip install plyer || echo "plyer 安装失败，App 会退回模拟定位"
+
+      - name: Stage app files
+        run: |
+          mkdir -p "$RUNNER_TEMP/DogTracksApp"
+          cp main.py "$RUNNER_TEMP/DogTracksApp/"
+          cp -R dogtracks "$RUNNER_TEMP/DogTracksApp/"
+          cp -R assets "$RUNNER_TEMP/DogTracksApp/"
+
+      - name: Create Xcode project
+        working-directory: ${{ runner.temp }}
+        run: |
+          toolchain create DogTracks "$RUNNER_TEMP/DogTracksApp"
+          find "$RUNNER_TEMP" -maxdepth 2 -name "*.xcodeproj" -print
+
+      - name: Patch Info.plist (permissions / display name / ATS)
+        run: |
+          PLIST=$(find "$RUNNER_TEMP" -maxdepth 4 -name "*Info.plist" | head -n 1)
+          echo "Info.plist = $PLIST"
+          test -n "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 小狗撒尿" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string '用于记录跑步圈地路线、显示附近玩家和撒尿标记位置。'" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string '用于跑步过程中持续记录路线。'" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations:0 string UIInterfaceOrientationPortrait" "$PLIST" || true
+
+      - name: Build unsigned app
+        run: |
+          PROJECT=$(find "$RUNNER_TEMP" -maxdepth 2 -name "*.xcodeproj" | head -n 1)
+          echo "PROJECT = $PROJECT"
+          test -n "$PROJECT"
+          cd "$(dirname "$PROJECT")"
+          xcodebuild -list -project "$(basename "$PROJECT")"
+          xcodebuild \
+            -project "$(basename "$PROJECT")" \
+            -scheme DogTracks \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP=$(find "$RUNNER_TEMP" -maxdepth 8 -path "*Release-iphoneos/*.app" | head -n 1)
+          echo "APP = $APP"
+          test -n "$APP"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry DogTracks-unsigned.ipa Payload
+          ls -lh DogTracks-unsigned.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: DogTracks-unsigned
+          path: ${{ runner.temp }}/DogTracks-unsigned.ipa
+          if-no-files-found: error
