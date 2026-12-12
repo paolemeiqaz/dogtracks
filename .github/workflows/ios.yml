@@ -1,12 +1,7 @@
-# 在 GitHub 的 macOS runner 上构建【未签名】iOS IPA。
-#
-# 产物不含 Apple 签名，不能直接安装；需要在本机用 Sideloadly / AltStore
-# 用自己的 Apple ID 重签名（免费账号 7 天有效）。
-# 详细步骤见 docs/打包iOS-免费签名.md。
-#
-# 说明：kivy-ios / Xcode 的版本变化较快，这个工作流是模板；
-# 如果某一步失败，优先升级 kivy-ios 或换 macos-13 runner。
-
+﻿# 鍦?GitHub 鐨?macOS runner 涓婃瀯寤恒€愭湭绛惧悕銆慽OS IPA銆?#
+# 浜х墿涓嶅惈 Apple 绛惧悕锛屼笉鑳界洿鎺ュ畨瑁咃紱闇€瑕佸湪鏈満鐢?Sideloadly / AltStore
+# 鐢ㄨ嚜宸辩殑 Apple ID 閲嶇鍚嶏紙鍏嶈垂璐﹀彿 7 澶╂湁鏁堬級銆?# 璇︾粏姝ラ瑙?docs/鎵撳寘iOS-鍏嶈垂绛惧悕.md銆?#
+# 璇存槑锛歬ivy-ios / Xcode 鐨勭増鏈彉鍖栬緝蹇紝杩欎釜宸ヤ綔娴佹槸妯℃澘锛?# 濡傛灉鏌愪竴姝ュけ璐ワ紝浼樺厛鍗囩骇 kivy-ios 鎴栨崲 macos-13 runner銆?
 name: build-ios-ipa
 
 on:
@@ -22,6 +17,14 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Cache kivy-ios toolchain
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: kivy-ios-toolchain-v1
+          restore-keys: |
+            kivy-ios-toolchain-
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -44,7 +47,7 @@ jobs:
 
       - name: Install optional iOS location bridge (plyer)
         run: |
-          toolchain pip install plyer || echo "plyer 安装失败，App 会退回模拟定位"
+          toolchain pip install plyer || echo "plyer 瀹夎澶辫触锛孉pp 浼氶€€鍥炴ā鎷熷畾浣?
 
       - name: Stage app files
         run: |
@@ -63,9 +66,9 @@ jobs:
           PLIST=$(find "$GITHUB_WORKSPACE" "$RUNNER_TEMP" -maxdepth 5 -name "*Info.plist" | head -n 1)
           echo "Info.plist = $PLIST"
           test -n "$PLIST"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 小狗撒尿" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string '用于记录跑步圈地路线、显示附近玩家和撒尿标记位置。'" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string '用于跑步过程中持续记录路线。'" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 灏忕嫍鎾掑翱" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string '鐢ㄤ簬璁板綍璺戞鍦堝湴璺嚎銆佹樉绀洪檮杩戠帺瀹跺拰鎾掑翱鏍囪浣嶇疆銆?" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string '鐢ㄤ簬璺戞杩囩▼涓寔缁褰曡矾绾裤€?" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST" || true
@@ -78,9 +81,13 @@ jobs:
           test -n "$PROJECT"
           cd "$(dirname "$PROJECT")"
           xcodebuild -list -project "$(basename "$PROJECT")"
+          SCHEME=$(xcodebuild -list -project "$(basename "$PROJECT")" \
+            | awk '/Schemes:/{flag=1;next} flag && NF {print $1; exit}')
+          echo "SCHEME = $SCHEME"
+          test -n "$SCHEME"
           xcodebuild \
             -project "$(basename "$PROJECT")" \
-            -scheme DogTracks \
+            -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
