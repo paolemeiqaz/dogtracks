@@ -1,7 +1,8 @@
-﻿# 鍦?GitHub 鐨?macOS runner 涓婃瀯寤恒€愭湭绛惧悕銆慽OS IPA銆?#
-# 浜х墿涓嶅惈 Apple 绛惧悕锛屼笉鑳界洿鎺ュ畨瑁咃紱闇€瑕佸湪鏈満鐢?Sideloadly / AltStore
-# 鐢ㄨ嚜宸辩殑 Apple ID 閲嶇鍚嶏紙鍏嶈垂璐﹀彿 7 澶╂湁鏁堬級銆?# 璇︾粏姝ラ瑙?docs/鎵撳寘iOS-鍏嶈垂绛惧悕.md銆?#
-# 璇存槑锛歬ivy-ios / Xcode 鐨勭増鏈彉鍖栬緝蹇紝杩欎釜宸ヤ綔娴佹槸妯℃澘锛?# 濡傛灉鏌愪竴姝ュけ璐ワ紝浼樺厛鍗囩骇 kivy-ios 鎴栨崲 macos-13 runner銆?
+# Build an UNSIGNED iOS IPA on a GitHub macOS runner.
+# The IPA is not signed and cannot be installed directly; sign it on your PC
+# with Sideloadly / AltStore using a free Apple ID (7-day validity).
+# See docs/打包iOS-免费签名.md (Chinese) for the full workflow.
+
 name: build-ios-ipa
 
 on:
@@ -47,7 +48,7 @@ jobs:
 
       - name: Install optional iOS location bridge (plyer)
         run: |
-          toolchain pip install plyer || echo "plyer 瀹夎澶辫触锛孉pp 浼氶€€鍥炴ā鎷熷畾浣?
+          toolchain pip install plyer || echo "plyer install failed, app falls back to simulated location"
 
       - name: Stage app files
         run: |
@@ -66,9 +67,9 @@ jobs:
           PLIST=$(find "$GITHUB_WORKSPACE" "$RUNNER_TEMP" -maxdepth 5 -name "*Info.plist" | head -n 1)
           echo "Info.plist = $PLIST"
           test -n "$PLIST"
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 灏忕嫍鎾掑翱" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string '鐢ㄤ簬璁板綍璺戞鍦堝湴璺嚎銆佹樉绀洪檮杩戠帺瀹跺拰鎾掑翱鏍囪浣嶇疆銆?" "$PLIST" || true
-          /usr/libexec/PlistBuddy -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string '鐢ㄤ簬璺戞杩囩▼涓寔缁褰曡矾绾裤€?" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 小狗撒尿" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string '用于记录跑步圈地路线、显示附近玩家和撒尿标记位置。'" "$PLIST" || true
+          /usr/libexec/PlistBuddy -c "Add :NSLocationAlwaysAndWhenInUseUsageDescription string '用于跑步过程中持续记录路线。'" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST" || true
           /usr/libexec/PlistBuddy -c "Add :UISupportedInterfaceOrientations array" "$PLIST" || true
